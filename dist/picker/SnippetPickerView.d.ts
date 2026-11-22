@@ -5,6 +5,8 @@ export interface SnippetPickerViewCallbacks {
     onInsert: (snippet: SnippetDto) => void;
     /** Пользователь закрыл окно (крестик, Esc, backdrop, «Отмена»). */
     onClose: () => void;
+    /** Пользователь запросил свежий список сниппетов. */
+    onRefresh: () => Promise<void>;
 }
 /**
  * DOM-представление пикера сниппетов в изолированном Shadow DOM.
@@ -14,7 +16,7 @@ export interface SnippetPickerViewCallbacks {
  * пользовательский ввод; загрузку дерева и вставку выполняет рантайм {@link SnippetPicker}.
  */
 export declare class SnippetPickerView {
-    private readonly groups;
+    private groups;
     private readonly title;
     private readonly callbacks;
     private readonly host;
@@ -26,12 +28,18 @@ export declare class SnippetPickerView {
     private previewEl;
     private insertBtn;
     private groupsEl;
+    private refreshBtn;
+    private refreshStatus;
     private readonly onKeyDown;
     constructor(groups: SnippetGroupDto[], title: string, callbacks: SnippetPickerViewCallbacks);
     /** Монтирует окно в документ и навешивает глобальные обработчики. */
     mount(): void;
     /** Снимает окно и обработчики. */
     destroy(): void;
+    /** Показывает состояние запроса в окне и блокирует повторное нажатие. */
+    setRefreshing(refreshing: boolean, error?: string): void;
+    /** Перерисовывает дерево, сохраняя поиск и доступные категорию и выбор. */
+    replaceGroups(groups: SnippetGroupDto[]): void;
     private buildLayout;
     private renderGroups;
     private groupRow;

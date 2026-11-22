@@ -2,8 +2,7 @@
  * Copyright (c) 2026 Besnovatyj. Licensed under the MIT License.
  */
 
-import {HttpClient} from '@/api/HttpClient';
-import {HttpSnippetBackend, type ISnippetBackend} from '@/api/SnippetBackend';
+import {getPageSnippetBackend, type ISnippetBackend} from '@/api/SnippetBackend';
 import type {SnippetPickerConfig} from '@/config/PickerConfig';
 import {SnippetPickerView} from '@/picker/SnippetPickerView';
 import {StateOverlay} from '@/picker/StateOverlay';
@@ -27,9 +26,7 @@ class SnippetPicker implements SnippetPickerRuntime {
   private opened = false;
 
   constructor(private readonly config: SnippetPickerConfig) {
-    this.backend = config.backend ?? new HttpSnippetBackend(
-      new HttpClient({baseUrl: config.snippetsUrl, headers: config.headers}),
-    );
+    this.backend = config.backend ?? getPageSnippetBackend(config.snippetsUrl, config.headers);
   }
 
   async open(): Promise<void> {
@@ -38,18 +35,19 @@ class SnippetPicker implements SnippetPickerRuntime {
     }
     this.opened = true;
 
-    this.state = new StateOverlay(() => this.close());
-    this.state.mount('Загрузка сниппетов…');
+    const state = new StateOverlay(() => this.close());
+    this.state = state;
+    state.mount('Загрузка сниппетов…');
 
     try {
       const tree = await this.backend.fetchTree();
 
       // Пока грузили — окно могли закрыть.
-      if (!this.opened) {
+      if (this.state !== state) {
         return;
       }
 
-      this.state?.destroy();
+      state.destroy();
       this.state = null;
 
       this.view = new SnippetPickerView(
@@ -61,12 +59,36 @@ class SnippetPicker implements SnippetPickerRuntime {
             this.close();
           },
           onClose: () => this.close(),
+          onRefresh: () => this.refresh(),
         },
       );
       this.view.mount();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Не удалось загрузить сниппеты';
-      this.state?.showError(message);
+      if (this.state === state) {
+        state.showError(message);
+      }
+    }
+  }
+
+  /** Обновляет дерево в текущем окне, если оно ещё открыто после запроса. */
+  private async refresh(): Promise<void> {
+    const view = this.view;
+    if (!view) {
+      return;
+    }
+
+    view.setRefreshing(true);
+    try {
+      const tree = await this.backend.fetchTree(true);
+      if (this.view === view) {
+        view.replaceGroups(tree.groups);
+        view.setRefreshing(false);
+      }
+    } catch {
+      if (this.view === view) {
+        view.setRefreshing(false, 'Не удалось обновить сниппеты');
+      }
     }
   }
 
