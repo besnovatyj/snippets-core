@@ -1,6 +1,6 @@
 {
   "name": "@besnovatyj/snippets-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Framework-agnostic пикер сниппетов (ядро). Используется самостоятельно или как зависимость адаптеров редакторов (Jodit, CKEditor).",
   "main": "dist/standalone.js",
   "module": "dist/standalone.js",
